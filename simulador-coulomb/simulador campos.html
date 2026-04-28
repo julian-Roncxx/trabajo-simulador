@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Simulador Electrostático PRO | Ley de Coulomb + Campo Vectorial</title>
+    <style>
+        * {
+            user-select: none;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0c0f17 0%, #080a10 100%);
+            font-family: 'Segoe UI', 'Inter', system-ui, 'Roboto', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .simulator-container {
+            max-width: 1500px;
+            width: 100%;
+            background: rgba(18, 22, 32, 0.8);
+            backdrop-filter: blur(3px);
+            border-radius: 2rem;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(72, 187, 255, 0.2);
+            padding: 1.5rem;
+        }
+
+        .main-layout {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+        }
+
+        .canvas-area {
+            flex: 3;
+            min-width: 620px;
+            background: #0a0c12;
+            border-radius: 1.8rem;
+            box-shadow: 0 12px 28px black;
+            border: 1px solid #2a3348;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            background: #fefcf5;
+            background-image: linear-gradient(#e0e4ed 1px, transparent 1px), linear-gradient(90deg, #e0e4ed 1px, transparent 1px);
+            background-size: 28px 28px;
+            cursor: crosshair;
+            border-radius: 1.2rem;
+        }
+
+        .controls-panel {
+            flex: 1.2;
+            min-width: 310px;
+            background: #11161fe6;
+            backdrop-filter: blur(16px);
+            border-radius: 1.8rem;
+            padding: 1.3rem;
+            border: 1px solid #2c3e55;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+            color: #eef4ff;
+        }
+
+        .panel-title {
+            font-size: 1.6rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #b3f0ff, #7baeff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 1rem;
+            border-left: 4px solid #3b82f6;
+            padding-left: 12px;
+        }
+
+        .mode-buttons {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+            background: #0a101c;
+            border-radius: 60px;
+            padding: 5px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            text-align: center;
+            background: #1f2a3e;
+            border-radius: 40px;
+            margin: 0;
+            padding: 6px 0;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .mode-active {
+            background: #2c5f9a;
+            box-shadow: 0 0 8px #3b82f6;
+        }
+
+        .play-stop-group {
+            display: flex;
+            gap: 10px;
+            margin: 12px 0 8px 0;
+            background: #0f1622;
+            border-radius: 50px;
+            padding: 6px;
+            justify-content: center;
+        }
+
+        .play-btn, .stop-btn {
+            flex: 1;
+            text-align: center;
+            border-radius: 40px;
+            padding: 6px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .play-btn { background: #2a6e4b; }
+        .stop-btn { background: #8b3c3c; }
+        .play-btn:hover, .stop-btn:hover { filter: brightness(1.1); transform: scale(0.98);}
+
+        .input-group {
+            margin-bottom: 1rem;
+            background: #0f131e80;
+            border-radius: 1rem;
+            padding: 0.5rem 0.9rem;
+            border: 1px solid #28344e;
+        }
+        .input-group label {
+            display: block;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            font-weight: 600;
+            color: #8aa7d5;
+        }
+        .slider-value { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        input[type="range"] { flex: 1; height: 4px; background: #1e2a3e; }
+        button {
+            background: #1f2a48;
+            border: none;
+            color: white;
+            font-weight: 600;
+            padding: 7px 16px;
+            border-radius: 40px;
+            cursor: pointer;
+            margin-top: 6px;
+        }
+        button.primary { background: #2c5f9a; }
+        button.danger { background: #4a2a2e; }
+        .info-bar {
+            background: #050a12cc;
+            border-radius: 1rem;
+            padding: 0.6rem;
+            margin-top: 12px;
+            font-size: 0.8rem;
+        }
+        .collision-feedback {
+            background: #1e1a2a;
+            border-radius: 1rem;
+            padding: 8px;
+            margin-top: 12px;
+            font-size: 0.75rem;
+            border-left: 4px solid #ffaa44;
+        }
+        .flex-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+        .status-led {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 10px;
+            background-color: #2eff9e;
+            margin-right: 6px;
+        }
+    </style>
+</head>
+<body>
+<div class="simulator-container">
+    <div class="main-layout">
+        <div class="canvas-area">
+            <canvas id="fieldCanvas" width="1000" height="650" style="width:100%; height:auto; aspect-ratio:1000/650"></canvas>
+            <div style="font-size:12px; padding: 6px; display: flex; justify-content: space-between; color:#b8d0ff;">
+                <span>✧ Arrastra cargas | Click derecho elimina | <span id="modeStatusDisplay">🖐️ MODO MANUAL</span> ✧</span>
+                <span id="collisionAlert" style="background:#ff572230; padding:0 10px; border-radius:20px;">💥</span>
+            </div>
+        </div>
+
+        <div class="controls-panel">
+            <div class="panel-title">⚡ LEY DE COULOMB · CAMPO VECTORIAL</div>
+            
+            <div class="mode-buttons">
+                <div id="modoManualBtn" class="mode-btn mode-active">🖐️ MANUAL</div>
+                <div id="modoSimulacionBtn" class="mode-btn">🎮 SIMULACIÓN</div>
+            </div>
+            <div class="play-stop-group">
+                <div id="playSimBtn" class="play-btn">▶️ PLAY SIMULACIÓN</div>
+                <div id="stopSimBtn" class="stop-btn">⏹️ STOP</div>
+            </div>
+
+            <div class="input-group">
+                <label>💎 CARGA (μC) · q</label>
+                <div class="slider-value">
+                    <span>−</span>
+                    <input type="range" id="cargaSlider" min="-25" max="25" step="0.5" value="6">
+                    <span>+</span>
+                </div>
+                <div><span id="cargaValueDisplay">+6.0 μC</span></div>
+            </div>
+            <div class="input-group">
+                <label>📍 POSICIÓN X / Y (px)</label>
+                <div style="display: flex; gap:8px;">
+                    <input type="number" id="posXInput" value="400" step="5" style="width:100px;">
+                    <input type="number" id="posYInput" value="320" step="5" style="width:100px;">
+                </div>
+            </div>
+            <div class="flex-btns">
+                <button id="addChargeBtn" class="primary">➕ AGREGAR CARGA</button>
+                <button id="clearAllBtn" class="danger">🗑️ LIMPIAR</button>
+                <button id="resetPositionsBtn" style="background:#6a4e2e;">🔄 REINICIAR POSICIONES</button>
+            </div>
+
+            <div class="info-bar">
+                <div>📌 Cargas activas: <strong id="chargeCount">0</strong></div>
+                <div>⚙️ FRICCIÓN (solo simulación): 
+                    <input type="range" id="frictionSlider" min="0.92" max="0.999" step="0.001" value="0.985" style="width:130px;">
+                    <span id="frictionVal">0.985</span>
+                </div>
+                <div id="energyInfo" style="font-size:11px;">🎯 Energía cinética: 0.000 J</div>
+                <div>📐 Campo en centro: <strong id="fieldCenter">0.00</strong> N/C</div>
+                <div><span class="status-led"></span> <span id="simRunText">Modo manual</span></div>
+            </div>
+
+            <div class="collision-feedback">
+                <div style="font-weight:bold; color:#ffcc88;">📐 FUNDAMENTOS FÍSICOS</div>
+                <div style="font-size:11px;">
+                    <strong>Ley de Coulomb:</strong> F = k·q₁·q₂/r² (vectorial)<br>
+                    <strong>Superposición:</strong> E_total = Σ E_i<br>
+                    <strong>k = 8.99×10⁹ N·m²/C²</strong> · Escala: 1 px = 0.004 m<br>
+                    <span style="color:#88ffaa;">✓ Vectores de campo eléctrico en rejilla</span><br>
+                    <span style="color:#ffaa66;">✓ Gradiente de color según intensidad</span>
+                </div>
+            </div>
+            <div id="collisionFlashMsg" style="text-align:center; font-size:12px; margin-top:6px;">⚡</div>
+            <button id="exportBtn" style="width:100%; margin-top:6px; background:#2e3f5e;">💾 EXPORTAR CONFIGURACIÓN</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ==================== 1. CONSTANTES FÍSICAS Y ESCALA ====================
+        const K_SI = 8.99e9;                // 8.99×10⁹ N·m²/C²
+        const PX_TO_METER = 0.004;          // 1 píxel = 0.004 metros → escala definida
+        const MICRO_TO_COULOMB = 1e-6;
+        const CHARGE_MASS = 0.045;          // kg (para simulación dinámica)
+        const TIME_STEP = 0.028;            // segundos por frame
+        const SOFTENING_PX2 = 1.5;          // suavizado para evitar división por cero en r² (píxeles²)
+        
+        // Configuración de la rejilla de puntos para visualización de campo (Grid)
+        const GRID_STEP = 42;                // espaciado entre puntos de la rejilla (px)
+        
+        // ==================== 2. ESTRUCTURA DE DATOS: CLASE CARGA ====================
+        class Carga {
+            constructor(x, y, q_uC) {
+                this.posicion_x = x;          // coordenada x en píxeles
+                this.posicion_y = y;          // coordenada y en píxeles
+                this.valor_carga = q_uC;      // valor en microCoulombs (μC)
+                this.q_C = q_uC * MICRO_TO_COULOMB;  // valor en Coulombs
+                this.radio_visual = Math.max(9, Math.min(26, 10 + Math.abs(q_uC) * 0.65));
+                this.vx = 0;                  // velocidad para el modo simulación
+                this.vy = 0;
+            }
+            
+            // Actualizar radio visual según la carga (estética)
+            actualizarRadio() {
+                this.radio_visual = Math.max(9, Math.min(26, 10 + Math.abs(this.valor_carga) * 0.65));
+            }
+        }
+        
+        // Lista de cargas (instancias de Carga)
+        let cargas = [];
+        
+        // Estado de la aplicación
+        let simulationMode = false;   // false = manual, true = modo simulación habilitado
+        let simRunning = false;       // dentro del modo simulación, el motor de movimiento está activo
+        let friction = 0.985;
+        let animationId = null;
+        let collisionFlash = [];       // contador de frames para efecto de colisión
+        
+        // Drag & Drop
+        let draggingIndex = -1;
+        let dragOffsetX = 0, dragOffsetY = 0;
+        let mouseDown = false;
+        
+        // Referencias al canvas
+        const canvas = document.getElementById('fieldCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = 1000, height = 650;
+        
+        // ==================== 3. CÁLCULO DEL CAMPO ELÉCTRICO (Superposición) ====================
+        // Función que implementa el pseudocódigo dado:
+        // Para cada punto (x,y) de la rejilla, calcula E_total sumando contribución de cada carga.
+        // Retorna {Ex, Ey} en Newtons/Coulomb (N/C)
+        function calcularCampoElectrico(px, py) {
+            let Ex_total = 0, Ey_total = 0;
+            for(let carga of cargas) {
+                // distancias en píxeles
+                let dist_x = px - carga.posicion_x;
+                let dist_y = py - carga.posicion_y;
+                // r² en píxeles² + suavizado para evitar división por cero
+                let r2_px = dist_x*dist_x + dist_y*dist_y + SOFTENING_PX2;
+                let r_px = Math.sqrt(r2_px);
+                // Convertir distancia a metros para aplicar la ley de Coulomb
+                let r_m = r_px * PX_TO_METER;
+                let r2_m = r_m * r_m;
+                // Magnitud del campo eléctrico producido por esta carga: E = k * |q| / r²
+                let magnitud_E = K_SI * Math.abs(carga.q_C) / r2_m;
+                // Componentes del vector unitario desde la carga al punto
+                let ux = dist_x / r_px;
+                let uy = dist_y / r_px;
+                // Signo: si la carga es positiva, el campo apunta alejándose; negativa, hacia la carga
+                let signo = (carga.q_C > 0) ? 1 : -1;
+                Ex_total += signo * magnitud_E * ux;
+                Ey_total += signo * magnitud_E * uy;
+            }
+            return { Ex: Ex_total, Ey: Ey_total };
+        }
+        
+        // ==================== 4. DIBUJO DE VECTORES EN REJILLA (con mapa de calor) ====================
+        function dibujarVectoresCampo() {
+            if(cargas.length === 0) return;
+            
+            const MAX_LONGITUD_PX = 38;   // longitud máxima de la flecha en píxeles
+            // Recorrer la rejilla de puntos (Grid)
+            for(let y = GRID_STEP/2; y < height; y += GRID_STEP) {
+                for(let x = GRID_STEP/2; x < width; x += GRID_STEP) {
+                    const { Ex, Ey } = calcularCampoElectrico(x, y);
+                    const magnitud = Math.hypot(Ex, Ey);
+                    if(magnitud < 0.5) continue;  // campo muy débil, no dibujar
+                    
+                    // Dirección normalizada
+                    let dirX = Ex / magnitud;
+                    let dirY = Ey / magnitud;
+                    // Longitud proporcional al logaritmo de la magnitud (mejor visualización)
+                    let longitud = Math.min(MAX_LONGITUD_PX, 6 + Math.log10(magnitud + 1) * 9);
+                    const endX = x + dirX * longitud;
+                    const endY = y + dirY * longitud;
+                    
+                    // MAPA DE CALOR / GRADIENTE DE COLOR según intensidad del campo
+                    // Intensidad normalizada entre 0 y 1 (usando log para mejor rango)
+                    let intensidad = Math.min(1, Math.log10(magnitud + 10) / 5.5);
+                    // Color: rojo (alta intensidad) a azul/verde (baja intensidad)
+                    const r = 70 + Math.floor(185 * intensidad);
+                    const g = 50 + Math.floor(80 * (1 - intensidad));
+                    const b = 180 + Math.floor(75 * (1 - intensidad));
+                    const color = `rgb(${r}, ${g}, ${b})`;
+                    
+                    // Dibujar línea (cuerpo de la flecha)
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(endX, endY);
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 2.2;
+                    ctx.stroke();
+                    
+                    // Dibujar cabeza de flecha
+                    const angulo = Math.atan2(endY - y, endX - x);
+                    const cabezaLen = 7;
+                    const anguloAla = Math.PI / 6;
+                    const ala1x = endX - cabezaLen * Math.cos(angulo - anguloAla);
+                    const ala1y = endY - cabezaLen * Math.sin(angulo - anguloAla);
+                    const ala2x = endX - cabezaLen * Math.cos(angulo + anguloAla);
+                    const ala2y = endY - cabezaLen * Math.sin(angulo + anguloAla);
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.moveTo(endX, endY);
+                    ctx.lineTo(ala1x, ala1y);
+                    ctx.lineTo(ala2x, ala2y);
+                    ctx.fill();
+                }
+            }
+        }
+        
+        // ==================== 5. DIBUJO DE CARGAS (con estética científica) ====================
+        function dibujarCargas() {
+            for(let i = 0; i < cargas.length; i++) {
+                const c = cargas[i];
+                const radio = c.radio_visual;
+                // Gradiente radial para efecto 3D
+                const grad = ctx.createRadialGradient(c.posicion_x-3, c.posicion_y-3, 3, c.posicion_x, c.posicion_y, radio);
+                if(c.q_C > 0) {
+                    grad.addColorStop(0, '#ff6b8a');
+                    grad.addColorStop(1, '#b81e30');
+                } else {
+                    grad.addColorStop(0, '#5f9eff');
+                    grad.addColorStop(1, '#1a3d7a');
+                }
+                ctx.beginPath();
+                ctx.arc(c.posicion_x, c.posicion_y, radio, 0, 2*Math.PI);
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+                // Etiqueta de valor
+                ctx.fillStyle = 'white';
+                ctx.font = `bold ${Math.max(11, radio-4)}px "Segoe UI"`;
+                ctx.fillText(c.valor_carga > 0 ? `+${c.valor_carga.toFixed(1)}` : `${c.valor_carga.toFixed(1)}`, c.posicion_x-12, c.posicion_y-8);
+                
+                // Efecto de colisión (destello)
+                if(collisionFlash[i] && collisionFlash[i] > 0) {
+                    ctx.beginPath();
+                    ctx.arc(c.posicion_x, c.posicion_y, radio+6, 0, 2*Math.PI);
+                    ctx.fillStyle = "#ff8844aa";
+                    ctx.fill();
+                    collisionFlash[i]--;
+                }
+                // Estela de movimiento (solo en simulación)
+                if(Math.hypot(c.vx, c.vy) > 0.5) {
+                    ctx.beginPath();
+                    ctx.moveTo(c.posicion_x, c.posicion_y);
+                    ctx.lineTo(c.posicion_x + c.vx*1.4, c.posicion_y + c.vy*1.4);
+                    ctx.strokeStyle = "#ffcc88cc";
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                }
+                // Resalte si se está arrastrando
+                if(draggingIndex === i) {
+                    ctx.beginPath();
+                    ctx.arc(c.posicion_x, c.posicion_y, radio+5, 0, 2*Math.PI);
+                    ctx.strokeStyle = "gold";
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                }
+            }
+        }
+        
+        // ==================== 6. MOTOR DE SIMULACIÓN DINÁMICA (Fuerzas y colisiones) ====================
+        function calcularFuerzaNeta(indice, lista) {
+            let Fx = 0, Fy = 0;
+            const target = lista[indice];
+            for(let i = 0; i < lista.length; i++) {
+                if(i === indice) continue;
+                const other = lista[i];
+                let dx_m = (target.posicion_x - other.posicion_x) * PX_TO_METER;
+                let dy_m = (target.posicion_y - other.posicion_y) * PX_TO_METER;
+                let r2 = dx_m*dx_m + dy_m*dy_m + 1e-8;
+                let r = Math.sqrt(r2);
+                let Fmag = (K_SI * Math.abs(target.q_C * other.q_C)) / r2;
+                let dirX = dx_m / r;
+                let dirY = dy_m / r;
+                let signo = (target.q_C * other.q_C) > 0 ? 1 : -1; // + repulsión
+                Fx += signo * Fmag * dirX;
+                Fy += signo * Fmag * dirY;
+            }
+            return {Fx, Fy};
+        }
+        
+        function actualizarFisicaYColisiones() {
+            if(!simulationMode || !simRunning) return;
+            if(cargas.length === 0) return;
+            
+            const n = cargas.length;
+            let aceleraciones = new Array(n);
+            for(let i=0; i<n; i++) {
+                const {Fx, Fy} = calcularFuerzaNeta(i, cargas);
+                aceleraciones[i] = { ax: Fx/CHARGE_MASS, ay: Fy/CHARGE_MASS };
+            }
+            for(let i=0; i<n; i++) {
+                cargas[i].vx += aceleraciones[i].ax * TIME_STEP;
+                cargas[i].vy += aceleraciones[i].ay * TIME_STEP;
+                cargas[i].vx *= friction;
+                cargas[i].vy *= friction;
+                let newX = cargas[i].posicion_x + cargas[i].vx * TIME_STEP;
+                let newY = cargas[i].posicion_y + cargas[i].vy * TIME_STEP;
+                const margen = 14;
+                if(newX < margen) { newX = margen; cargas[i].vx = -cargas[i].vx * 0.6; collisionFlash[i] = 8; }
+                if(newX > width - margen) { newX = width - margen; cargas[i].vx = -cargas[i].vx * 0.6; collisionFlash[i] = 8; }
+                if(newY < margen) { newY = margen; cargas[i].vy = -cargas[i].vy * 0.6; collisionFlash[i] = 8; }
+                if(newY > height - margen) { newY = height - margen; cargas[i].vy = -cargas[i].vy * 0.6; collisionFlash[i] = 8; }
+                cargas[i].posicion_x = newX;
+                cargas[i].posicion_y = newY;
+            }
+            // Colisiones entre partículas
+            for(let i=0; i<n; i++) {
+                for(let j=i+1; j<n; j++) {
+                    const c1 = cargas[i], c2 = cargas[j];
+                    const rad1 = c1.radio_visual, rad2 = c2.radio_visual;
+                    const dx = c1.posicion_x - c2.posicion_x;
+                    const dy = c1.posicion_y - c2.posicion_y;
+                    const dist = Math.hypot(dx, dy);
+                    const minDist = rad1 + rad2;
+                    if(dist < minDist) {
+                        const angle = Math.atan2(dy, dx);
+                        const overlap = minDist - dist;
+                        const corrX = Math.cos(angle) * overlap * 0.5;
+                        const corrY = Math.sin(angle) * overlap * 0.5;
+                        c1.posicion_x += corrX; c1.posicion_y += corrY;
+                        c2.posicion_x -= corrX; c2.posicion_y -= corrY;
+                        const nx = dx / dist;
+                        const ny = dy / dist;
+                        const vrelx = c1.vx - c2.vx;
+                        const vrely = c1.vy - c2.vy;
+                        const velAlong = vrelx*nx + vrely*ny;
+                        if(velAlong < 0) {
+                            const e = 0.55;
+                            const impulse = (1+e) * velAlong / 2;
+                            c1.vx -= impulse * nx;
+                            c1.vy -= impulse * ny;
+                            c2.vx += impulse * nx;
+                            c2.vy += impulse * ny;
+                            collisionFlash[i] = 10;
+                            collisionFlash[j] = 10;
+                            const msgDiv = document.getElementById('collisionFlashMsg');
+                            msgDiv.innerHTML = "💥 ¡COLISIÓN ENTRE CARGAS! 💥";
+                            setTimeout(() => { if(msgDiv) msgDiv.innerHTML = "⚡"; }, 500);
+                        }
+                    }
+                }
+            }
+        }
+        
+        // ==================== 7. RENDERIZADO COMPLETO Y ACTUALIZACIÓN DE UI ====================
+        function actualizarPanelesInfo() {
+            const centro = calcularCampoElectrico(width/2, height/2);
+            document.getElementById('fieldCenter').innerHTML = Math.hypot(centro.Ex, centro.Ey).toFixed(2);
+            let energia = 0;
+            for(let c of cargas) energia += 0.5 * CHARGE_MASS * (c.vx*c.vx + c.vy*c.vy);
+            document.getElementById('energyInfo').innerHTML = `🎯 Energía cinética: ${energia.toFixed(5)} J`;
+            document.getElementById('chargeCount').innerText = cargas.length;
+            let modoTexto = simulationMode ? "🎮 MODO SIMULACIÓN" : "🖐️ MODO MANUAL";
+            if(simulationMode && simRunning) modoTexto += " ▶️ (SIMULANDO)";
+            else if(simulationMode && !simRunning) modoTexto += " ⏹️ (DETENIDO)";
+            document.getElementById('modeStatusDisplay').innerHTML = modoTexto;
+            document.getElementById('simRunText').innerHTML = (simulationMode && simRunning) ? "Simulación en curso ▶️" : (simulationMode ? "Simulación detenida ⏹️" : "Modo manual");
+        }
+        
+        function renderCompleto() {
+            if(!ctx) return;
+            ctx.clearRect(0, 0, width, height);
+            ctx.fillStyle = "#fefcf5";
+            ctx.fillRect(0, 0, width, height);
+            // Dibujar rejilla de fondo
+            for(let i=0; i<width; i+=28){
+                ctx.beginPath();
+                ctx.moveTo(i,0); ctx.lineTo(i,height);
+                ctx.moveTo(0,i); ctx.lineTo(width,i);
+            }
+            ctx.strokeStyle = "#ddd";
+            ctx.stroke();
+            if(cargas.length > 0) {
+                dibujarVectoresCampo();   // Visualización de campo en rejilla (punto clave del proyecto)
+                dibujarCargas();
+            } else {
+                ctx.fillStyle = "#777";
+                ctx.font = "14px monospace";
+                ctx.fillText("➕ Agrega cargas para visualizar el campo eléctrico vectorial", width/2-240, height/2);
+            }
+            actualizarPanelesInfo();
+        }
+        
+        // ==================== 8. MANIPULACIÓN DE CARGAS (CRUD) ====================
+        function agregarCargaDesdeUI() {
+            let q = parseFloat(document.getElementById('cargaSlider').value);
+            let x = parseInt(document.getElementById('posXInput').value);
+            let y = parseInt(document.getElementById('posYInput').value);
+            x = Math.min(width-18, Math.max(18, x));
+            y = Math.min(height-18, Math.max(18, y));
+            const nuevaCarga = new Carga(x, y, q);
+            nuevaCarga.actualizarRadio();
+            cargas.push(nuevaCarga);
+            collisionFlash.push(0);
+            renderCompleto();
+        }
+        
+        function limpiarTodasCargas() {
+            cargas = [];
+            collisionFlash = [];
+            draggingIndex = -1;
+            renderCompleto();
+        }
+        
+        function reiniciarPosiciones() {
+            for(let i=0; i<cargas.length; i++) {
+                cargas[i].vx = 0;
+                cargas[i].vy = 0;
+            }
+            if(cargas.length > 0) {
+                for(let idx=0; idx<cargas.length; idx++) {
+                    cargas[idx].posicion_x = 150 + (idx * 97) % (width-200);
+                    cargas[idx].posicion_y = 150 + (idx * 73) % (height-150);
+                    cargas[idx].vx = 0; cargas[idx].vy = 0;
+                }
+            }
+            renderCompleto();
+        }
+        
+        // ==================== 9. MODOS Y CONTROL PLAY/STOP ====================
+        function setModo(manualActivo) {
+            simulationMode = !manualActivo;
+            if(!manualActivo) {
+                document.getElementById('modoManualBtn').classList.remove('mode-active');
+                document.getElementById('modoSimulacionBtn').classList.add('mode-active');
+                simRunning = false;
+                for(let c of cargas) { c.vx = 0; c.vy = 0; }
+            } else {
+                document.getElementById('modoSimulacionBtn').classList.remove('mode-active');
+                document.getElementById('modoManualBtn').classList.add('mode-active');
+                simRunning = false;
+                for(let c of cargas) { c.vx = 0; c.vy = 0; }
+            }
+            renderCompleto();
+        }
+        
+        function iniciarSimulacion() {
+            if(!simulationMode) setModo(false);
+            simRunning = true;
+            renderCompleto();
+        }
+        
+        function detenerSimulacion() {
+            if(simulationMode) {
+                simRunning = false;
+                for(let c of cargas) { c.vx = 0; c.vy = 0; }
+                renderCompleto();
+            }
+        }
+        
+        // ==================== 10. EVENTOS DE ARRASTRE Y ELIMINACIÓN ====================
+        function obtenerCoordenadasMouse(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            let mx = (e.clientX - rect.left) * scaleX;
+            let my = (e.clientY - rect.top) * scaleY;
+            return { mx: Math.min(width-8, Math.max(8, mx)), my: Math.min(height-8, Math.max(8, my)) };
+        }
+        
+        function onMouseDown(e) {
+            const {mx, my} = obtenerCoordenadasMouse(e);
+            for(let i=cargas.length-1; i>=0; i--) {
+                const c = cargas[i];
+                const rad = c.radio_visual;
+                if(Math.hypot(mx - c.posicion_x, my - c.posicion_y) <= rad + 6) {
+                    draggingIndex = i;
+                    dragOffsetX = c.posicion_x - mx;
+                    dragOffsetY = c.posicion_y - my;
+                    mouseDown = true;
+                    canvas.style.cursor = 'grabbing';
+                    renderCompleto();
+                    break;
+                }
+            }
+        }
+        
+        function onMouseMove(e) {
+            if(draggingIndex !== -1 && mouseDown && cargas[draggingIndex]) {
+                const {mx, my} = obtenerCoordenadasMouse(e);
+                cargas[draggingIndex].posicion_x = Math.min(width-12, Math.max(12, mx + dragOffsetX));
+                cargas[draggingIndex].posicion_y = Math.min(height-12, Math.max(12, my + dragOffsetY));
+                cargas[draggingIndex].vx = 0;
+                cargas[draggingIndex].vy = 0;
+                renderCompleto();
+            }
+        }
+        
+        function onMouseUp() {
+            if(draggingIndex !== -1) {
+                draggingIndex = -1;
+                mouseDown = false;
+                canvas.style.cursor = 'crosshair';
+                renderCompleto();
+            }
+        }
+        
+        function onContextMenu(e) {
+            e.preventDefault();
+            const {mx, my} = obtenerCoordenadasMouse(e);
+            for(let i=0; i<cargas.length; i++) {
+                const c = cargas[i];
+                if(Math.hypot(mx - c.posicion_x, my - c.posicion_y) <= c.radio_visual) {
+                    cargas.splice(i,1);
+                    collisionFlash.splice(i,1);
+                    renderCompleto();
+                    break;
+                }
+            }
+        }
+        
+        // ==================== 11. EXPORTAR CONFIGURACIÓN ====================
+        function exportarConfiguracion() {
+            const data = {
+                modo: simulationMode ? "simulacion" : "manual",
+                simulacionActiva: simRunning,
+                cargas: cargas.map(c => ({ x: c.posicion_x, y: c.posicion_y, q_uC: c.valor_carga, vx: c.vx, vy: c.vy })),
+                timestamp: Date.now()
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `electro_config_${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+        
+        // ==================== 12. INICIALIZACIÓN Y LOOP PRINCIPAL ====================
+        function initDemo() {
+            cargas = [
+                new Carga(320, 280, 7.0),
+                new Carga(620, 350, -5.5),
+                new Carga(460, 500, 3.2)
+            ];
+            cargas.forEach(c => c.actualizarRadio());
+            collisionFlash = new Array(cargas.length).fill(0);
+            renderCompleto();
+        }
+        
+        function bindEventos() {
+            document.getElementById('addChargeBtn').onclick = agregarCargaDesdeUI;
+            document.getElementById('clearAllBtn').onclick = limpiarTodasCargas;
+            document.getElementById('resetPositionsBtn').onclick = reiniciarPosiciones;
+            document.getElementById('exportBtn').onclick = exportarConfiguracion;
+            document.getElementById('modoManualBtn').onclick = () => setModo(true);
+            document.getElementById('modoSimulacionBtn').onclick = () => setModo(false);
+            document.getElementById('playSimBtn').onclick = iniciarSimulacion;
+            document.getElementById('stopSimBtn').onclick = detenerSimulacion;
+            const fricSlider = document.getElementById('frictionSlider');
+            const fricSpan = document.getElementById('frictionVal');
+            fricSlider.oninput = () => { friction = parseFloat(fricSlider.value); fricSpan.innerText = friction.toFixed(3); };
+            const cargaSlider = document.getElementById('cargaSlider');
+            const cargaDisplay = document.getElementById('cargaValueDisplay');
+            cargaSlider.oninput = () => { let v = parseFloat(cargaSlider.value); cargaDisplay.innerHTML = (v>0?`+${v.toFixed(1)}`: `${v.toFixed(1)}`)+" μC"; };
+            canvas.addEventListener('mousedown', onMouseDown);
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('mouseup', onMouseUp);
+            canvas.addEventListener('contextmenu', onContextMenu);
+        }
+        
+        function start() {
+            canvas.width = width; canvas.height = height;
+            bindEventos();
+            initDemo();
+            setModo(true);  // Inicia en modo manual
+            function loop() {
+                actualizarFisicaYColisiones();
+                renderCompleto();
+                animationId = requestAnimationFrame(loop);
+            }
+            loop();
+        }
+        
+        start();
+    })();
+</script>
+</body>
+</html>
