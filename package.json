@@ -1,0 +1,22 @@
+{
+  "name": "trabajo-simulador-lmh3",
+  "version": "1.0.0",
+  "description": "Simulador Electrostático PRO - Ley de Coulomb + Campo Vectorial",
+  "scripts": {
+    "dev": "npx serve .",
+    "build": "echo 'Static HTML project - no build required'",
+    "lint": "echo 'No linter configured for static HTML project'"
+  },
+  "keywords": [
+    "physics",
+    "coulomb",
+    "electrostatic",
+    "simulator"
+  ],
+  "dependencies": {
+    "@vercel/speed-insights": "^1.1.0"
+  },
+  "devDependencies": {
+    "serve": "^14.2.0"
+  }
+}
